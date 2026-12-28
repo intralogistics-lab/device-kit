@@ -14,7 +14,11 @@ services:
       - "1883:1883"
       - "9001:9001"
     volumes:
-      - ./mosquitto:/kit:ro
+      # 긴 형식으로 적는다. 짧은 형식(./mosquitto:/kit:ro)은 폴더 경로에 ':' 이 있으면 깨진다
+      - type: bind
+        source: ./mosquitto
+        target: /kit
+        read_only: true
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
