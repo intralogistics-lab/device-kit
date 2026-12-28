@@ -120,6 +120,7 @@ java -jar device-sim.jar --mode robot  --team t01 --serial AMR-SIM2 --broker tcp
 
 | 보이는 것 | 확인할 것 |
 | --- | --- |
+| `docker compose up`에서 `port is already allocated` | 다른 브로커가 이미 1883을 쓰고 있습니다. `docker ps --filter "publish=1883"`로 찾아 `docker stop <이름>`으로 멈춘 뒤 다시 띄웁니다. 강의 실습용 브로커를 켜 둔 경우가 많습니다 |
 | 발생기: `브로커에 붙지 못했습니다` | `docker compose ps`로 브로커가 떠 있는지, `--broker` 주소 |
 | 발생기: `브로커가 접속을 거절했습니다` | `--user` · `--pass` |
 | 구독했는데 아무것도 안 옴 | 토픽의 팀 자리가 계정 이름과 같은지. `docker compose logs mosquitto`의 `Denied` 줄 |
