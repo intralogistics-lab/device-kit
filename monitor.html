@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상태 화면</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --line: #dfe2e7; --text: #1c2128; --dim: #6b7280;
+    --ok: #1f9d55; --warn: #d97706; --warn-bg: #fff4dc; --err: #d12f2f; --err-bg: #fdecec;
+    --run: #2563eb; --charge: #0d9488; --off: #9aa1ab; --off-bg: #eef0f2; --etc: #7c3aed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c; --panel: #1d2128; --line: #2e343d; --text: #e6e8eb; --dim: #9099a6;
+      --warn-bg: #3a2c0c; --err-bg: #3b1616; --off-bg: #23272e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0 12px 0 0; }
+  input[type=text] { width: 260px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+  button { padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+  button.primary { background: var(--run); border-color: var(--run); color: #fff; }
+  .tabs { display: flex; gap: 4px; margin-left: auto; }
+  .tabs button[aria-selected=true] { background: var(--text); border-color: var(--text); color: var(--panel); }
+  #status { padding: 8px 20px; color: var(--dim); min-height: 37px; }
+  #status.bad { color: var(--err); background: var(--err-bg); }
+  #status b { font-weight: 600; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; padding: 6px 20px 30px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--off); border-radius: 8px; padding: 14px 16px; }
+  .card h2 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: 16px; }
+  .badge { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: var(--off); }
+  .big { display: flex; gap: 22px; margin-bottom: 8px; }
+  .big div span { display: block; color: var(--dim); font-size: 12px; }
+  .big div strong { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+  dt { color: var(--dim); }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .bar { height: 8px; border-radius: 4px; background: var(--off-bg); overflow: hidden; margin: 4px 0 10px; }
+  .bar i { display: block; height: 100%; background: var(--ok); }
+  .bar i.low { background: var(--err); }
+  .flags { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .flags span { padding: 1px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; color: var(--dim); }
+  .flags span.on { border-color: var(--run); color: var(--run); font-weight: 600; }
+  .list { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--off-bg); font-size: 13px; }
+  .list.err { background: var(--err-bg); color: var(--err); }
+  .list div + div { margin-top: 3px; }
+  .note { color: var(--dim); font-size: 12px; margin-top: 8px; }
+  .empty { grid-column: 1 / -1; padding: 40px 0; text-align: center; color: var(--dim); }
+
+  .s-NORMAL, .d-IDLE { border-left-color: var(--ok); }
+  .s-NORMAL .badge, .d-IDLE .badge { background: var(--ok); }
+  .s-WARNING { border-left-color: var(--warn); background: var(--warn-bg); }
+  .s-WARNING .badge { background: var(--warn); }
+  .d-ERROR { border-left-color: var(--err); background: var(--err-bg); }
+  .d-ERROR .badge { background: var(--err); }
+  .d-EXECUTING { border-left-color: var(--run); }
+  .d-EXECUTING .badge { background: var(--run); }
+  .d-CHARGING { border-left-color: var(--charge); }
+  .d-CHARGING .badge { background: var(--charge); }
+  .s-OFFLINE, .d-OFFLINE { background: var(--off-bg); color: var(--dim); }
+  .d-PAUSED, .d-UNAVAILABLE, .d-POSITION_UNKNOWN { border-left-color: var(--etc); }
+  .d-PAUSED .badge, .d-UNAVAILABLE .badge, .d-POSITION_UNKNOWN .badge { background: var(--etc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>상태 화면</h1>
+  <input type="text" id="server" value="http://localhost:8080" spellcheck="false" aria-label="서버 주소">
+  <button class="primary" id="toggle">연결</button>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-sensor" aria-selected="true">온습도</button>
+    <button role="tab" id="tab-robot" aria-selected="false">로봇</button>
+  </div>
+</header>
+<div id="status">서버 주소를 확인하고 연결을 누르세요. 1초마다 서버의 조회 API를 읽어 그립니다.</div>
+<main id="cards"></main>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var tab = 'sensor';
+  var timer = null;
+  var busy = false;
+
+  // 이 화면이 읽는 필드 이름. 과제 문서의 응답 예시와 같다.
+  //   GET /api/devices                    [{ serial, lastSeenAt, status }]
+  //   GET /api/devices/{serial}/latest     { serial, seq, ts, receivedAt, temp, humi, pressure, battery, status }
+  //   GET /api/robots                     [{ serialNumber, ... }]
+  //   GET /api/robots/{serial}/state       { serialNumber, displayState, connectionState, stateOfCharge, charging, driving,
+  //                                          paused, operatingMode, lastNodeId, headerId, lastSeenAt, errors[] }
+  //   GET /api/robots/{serial}/actions     { serialNumber, orderId, orderUpdateId, actionStates[] }
+
+  function base() {
+    return $('server').value.trim().replace(/\/+$/, '');
+  }
+
+  function get(path) {
+    var ctrl = new AbortController();
+    var cut = setTimeout(function () { ctrl.abort(); }, 3000);
+    return fetch(base() + path, { signal: ctrl.signal, headers: { Accept: 'application/json' } }).then(function (res) {
+      clearTimeout(cut);
+      if (!res.ok) {
+        var e = new Error('GET ' + path + ' 가 ' + res.status + ' 로 응답했습니다');
+        e.status = res.status;
+        throw e;
+      }
+      return res.json().catch(function () { throw new Error('GET ' + path + ' 의 응답이 JSON 이 아닙니다'); });
+    }, function (err) {
+      clearTimeout(cut);
+      if (err.name === 'AbortError') { throw new Error('GET ' + path + ' 가 3초 안에 응답하지 않았습니다'); }
+      var e = new Error('network');
+      e.network = true;
+      throw e;
+    });
+  }
+
+  // 한 기기의 상세 조회가 실패해도 목록에서 받은 값으로 카드를 그린다
+  function detail(path, fallback) {
+    return get(path).then(function (v) { return { data: v }; }, function (e) {
+      return { data: fallback, problem: e.network ? '상세 조회 실패' : e.message };
+    });
+  }
+
+  function poll() {
+    if (busy) { return; }
+    busy = true;
+    var started = Date.now();
+    var work = tab === 'sensor'
+      ? get('/api/devices').then(function (list) {
+          if (!Array.isArray(list)) { throw new Error('GET /api/devices 의 응답이 배열이 아닙니다'); }
+          return Promise.all(list.map(function (d) {
+            return detail('/api/devices/' + encodeURIComponent(d.serial) + '/latest', d);
+          })).then(function (rows) { draw(rows.map(sensorCard)); });
+        })
+      : get('/api/robots').then(function (list) {
+          if (!Array.isArray(list)) { throw new Error('GET /api/robots 의 응답이 배열이 아닙니다'); }
+          return Promise.all(list.map(function (r) {
+            var id = encodeURIComponent(r.serialNumber);
+            return Promise.all([detail('/api/robots/' + id + '/state', r), detail('/api/robots/' + id + '/actions', null)]);
+          })).then(function (rows) { draw(rows.map(function (p) { return robotCard(p[0], p[1]); })); });
+        });
+    work.then(function () {
+      say('마지막 갱신 <b>' + clock(new Date()) + '</b> · 응답 ' + (Date.now() - started) + 'ms', false);
+    }, function (e) {
+      if (e.network) {
+        say('서버에 닿지 못했습니다. ① 서버가 떠 있는지 ② 주소와 포트가 맞는지 ③ 서버에 CORS 허용(<code>@CrossOrigin</code> 또는 전역 설정)이 있는지 확인하세요.', true);
+      } else if (e.status === 404) {
+        say(esc(e.message) + ' — 이 API를 아직 만들지 않았다면 정상입니다.', true);
+      } else {
+        say(esc(e.message), true);
+      }
+    }).then(function () { busy = false; });
+  }
+
+  /* ---------- 그리기 ---------- */
+
+  function sensorCard(row) {
+    var d = row.data || {};
+    var status = d.status || '';
+    return '<section class="card s-' + cls(status) + '">'
+      + '<h2>' + show(d.serial) + '<span class="badge">' + (status ? esc(status) : '—') + '</span></h2>'
+      + '<div class="big"><div><span>온도</span><strong>' + num(d.temp, 1) + '℃</strong></div>'
+      + '<div><span>습도</span><strong>' + num(d.humi, 1) + '%</strong></div></div>'
+      + '<dl><dt>기압</dt><dd>' + num(d.pressure, 1) + ' hPa</dd>'
+      + '<dt>배터리</dt><dd>' + show(d.battery) + '%</dd>'
+      + '<dt>seq</dt><dd>' + show(d.seq) + '</dd>'
+      + '<dt>기기 시각</dt><dd>' + time(d.ts) + '</dd>'
+      + '<dt>받은 시각</dt><dd>' + time(d.receivedAt || d.lastSeenAt) + ago(d.receivedAt || d.lastSeenAt) + '</dd></dl>'
+      + (row.problem ? '<div class="note">' + esc(row.problem) + '</div>' : '')
+      + '</section>';
+  }
+
+  function robotCard(stateRow, actionRow) {
+    var s = stateRow.data || {};
+    var a = actionRow.data;
+    var display = s.displayState || '';
+    var soc = typeof s.stateOfCharge === 'number' ? Math.max(0, Math.min(100, s.stateOfCharge)) : null;
+    var html = '<section class="card d-' + cls(display) + '">'
+      + '<h2>' + show(s.serialNumber) + '<span class="badge">' + (display ? esc(display) : '—') + '</span></h2>'
+      + '<dl><dt>배터리</dt><dd>' + show(s.stateOfCharge) + '%</dd></dl>'
+      + '<div class="bar"><i class="' + (soc !== null && soc < 20 ? 'low' : '') + '" style="width:' + (soc === null ? 0 : soc) + '%"></i></div>'
+      + '<dl><dt>연결</dt><dd>' + show(s.connectionState) + '</dd>'
+      + '<dt>마지막 노드</dt><dd>' + show(s.lastNodeId) + '</dd>'
+      + '<dt>운전 모드</dt><dd>' + show(s.operatingMode) + '</dd>'
+      + '<dt>headerId</dt><dd>' + show(s.headerId) + '</dd>'
+      + '<dt>마지막 수신</dt><dd>' + time(s.lastSeenAt) + ago(s.lastSeenAt) + '</dd></dl>'
+      + '<div class="flags">' + flag('충전', s.charging) + flag('이동', s.driving) + flag('정지', s.paused) + '</div>';
+    if (Array.isArray(s.errors) && s.errors.length) {
+      html += '<div class="list err">' + s.errors.map(function (e) {
+        return '<div><b>' + show(e.errorLevel) + '</b> ' + show(e.errorType) + (e.errorDescription ? ' · ' + esc(e.errorDescription) : '') + '</div>';
+      }).join('') + '</div>';
+    }
+    if (a) {
+      var acts = Array.isArray(a.actionStates) ? a.actionStates : [];
+      html += '<div class="list"><div>오더 <b>' + (a.orderId ? esc(a.orderId) : '없음') + '</b>'
+        + (a.orderId ? ' (orderUpdateId ' + show(a.orderUpdateId) + ')' : '') + '</div>'
+        + (acts.length ? acts.map(function (x) {
+            return '<div>' + show(x.actionType) + ' · ' + show(x.actionStatus) + ' <span style="opacity:.6">' + show(x.actionId) + '</span></div>';
+          }).join('') : '<div>액션 없음</div>')
+        + '</div>';
+    }
+    var problems = [stateRow.problem, actionRow.problem].filter(Boolean);
+    if (problems.length) { html += '<div class="note">' + problems.map(esc).join(' / ') + '</div>'; }
+    return html + '</section>';
+  }
+
+  function draw(cards) {
+    $('cards').innerHTML = cards.length ? cards.join('')
+      : '<div class="empty">' + (tab === 'sensor'
+          ? '등록된 장치가 없습니다. 기기나 데이터 발생기가 telemetry를 보내면 여기에 나타납니다.'
+          : '등록된 로봇이 없습니다. 기기를 로봇 모드로 바꾸거나 데이터 발생기를 로봇 모드로 띄우세요.') + '</div>';
+  }
+
+  function say(html, bad) {
+    $('status').innerHTML = html;
+    $('status').className = bad ? 'bad' : '';
+  }
+
+  /* ---------- 값 다듬기 ---------- */
+
+  function esc(v) {
+    return String(v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function show(v) { return v === undefined || v === null || v === '' ? '—' : esc(v); }
+  function num(v, digits) { return typeof v === 'number' ? v.toFixed(digits) : '—'; }
+  function cls(v) { return String(v).replace(/[^A-Z_]/g, ''); }
+  function flag(label, on) { return '<span class="' + (on === true ? 'on' : '') + '">' + label + (on === true ? ' ●' : on === false ? ' ○' : ' —') + '</span>'; }
+  function clock(d) { return d.toTimeString().slice(0, 8); }
+  function time(v) {
+    if (!v) { return '—'; }
+    var d = new Date(v);
+    return isNaN(d) ? esc(v) : clock(d);
+  }
+  function ago(v) {
+    var d = v ? new Date(v) : null;
+    if (!d || isNaN(d)) { return ''; }
+    var sec = Math.round((Date.now() - d.getTime()) / 1000);
+    return sec < 3 ? '' : ' <span style="opacity:.6">(' + (sec < 120 ? sec + '초' : Math.round(sec / 60) + '분') + ' 전)</span>';
+  }
+
+  /* ---------- 조작 ---------- */
+
+  function start() {
+    try { localStorage.setItem('monitor.server', $('server').value.trim()); } catch (e) { /* 저장하지 못해도 동작에는 지장이 없다 */ }
+    stop();
+    $('toggle').textContent = '멈춤';
+    $('toggle').classList.remove('primary');
+    poll();
+    timer = setInterval(poll, 1000);
+  }
+  function stop() {
+    if (timer) { clearInterval(timer); timer = null; }
+    $('toggle').textContent = '연결';
+    $('toggle').classList.add('primary');
+  }
+  function select(name) {
+    tab = name;
+    $('tab-sensor').setAttribute('aria-selected', String(name === 'sensor'));
+    $('tab-robot').setAttribute('aria-selected', String(name === 'robot'));
+    $('cards').innerHTML = '';
+    if (timer) { poll(); }
+  }
+
+  $('toggle').addEventListener('click', function () { if (timer) { stop(); } else { start(); } });
+  $('server').addEventListener('keydown', function (e) { if (e.key === 'Enter') { start(); } });
+  $('tab-sensor').addEventListener('click', function () { select('sensor'); });
+  $('tab-robot').addEventListener('click', function () { select('robot'); });
+
+  try {
+    var saved = localStorage.getItem('monitor.server');
+    if (saved) { $('server').value = saved; }
+  } catch (e) { /* 저장된 값이 없어도 된다 */ }
+  var query = new URLSearchParams(location.search);
+  if (query.get('server')) { $('server').value = query.get('server'); }
+  if (query.get('tab') === 'robot') { select('robot'); }
+  if (query.get('server')) { start(); }
+})();
+</script>
+</body>
+</html>

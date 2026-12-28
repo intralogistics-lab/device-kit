@@ -1,0 +1,35 @@
+# 개인과제 3 실습용 MQTT 브로커와 Redis.
+#   docker compose up -d                 띄우기
+#   docker compose logs -f mosquitto     접속 · 거부 로그 보기
+#   docker compose down                  내리기
+#
+# 브로커 1883(TCP) · 9001(WebSocket), Redis 6379
+# 계정 t01 / t01-pass, t02 / t02-pass
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mosquitto:/kit:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        mkdir -p /mosquitto/run
+        # 설정 파일을 컨테이너 안으로 옮겨 온다 (브로커는 자기 소유의 파일만 믿는다)
+        cp /kit/acl /mosquitto/run/acl
+        mosquitto_passwd -c -b /mosquitto/run/passwd t01 t01-pass
+        mosquitto_passwd -b /mosquitto/run/passwd t02 t02-pass
+        chown -R mosquitto:mosquitto /mosquitto/run
+        chmod 0700 /mosquitto/run/acl /mosquitto/run/passwd
+        exec mosquitto -c /kit/mosquitto.conf
+
+  redis:
+    image: redis:7
+    container_name: redis
+    ports:
+      - "6379:6379"

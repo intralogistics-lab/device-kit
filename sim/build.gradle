@@ -1,0 +1,19 @@
+plugins {
+    id 'java'
+}
+
+group = 'lab.intralogistics'
+version = '1.0.0'
+
+// 외부 라이브러리를 쓰지 않는다. MQTT 3.1.1 은 필요한 만큼만 직접 구현했다.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    archiveFileName = 'device-sim.jar'
+    manifest {
+        attributes 'Main-Class': 'sim.Main'
+    }
+}
